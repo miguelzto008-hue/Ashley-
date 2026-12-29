@@ -13,6 +13,8 @@ input,select{flex:1;width:100%}button{background:#e58bd0;color:#1d1820}details{p
 <div class="l"><input id="el" type="password" placeholder="Chave do ElevenLabs"></div>
 <div class="l"><select id="voz"></select><button id="vozes" type="button">Carregar vozes</button></div>
 <div class="l"><input id="oj" type="password" placeholder="Chave do Groq (cérebro da Ashley)"></div>
+<div class="l"><input id="db" placeholder="Endereço do Firebase (https://...)"></div>
+<div class="l"><input id="cod" placeholder="Código da conversa"><button type="button" id="gerar">Gerar</button></div>
 <div class="l"><button id="teste" type="button">Testar voz e boca</button></div>
 </details>
 <script>
@@ -23,7 +25,7 @@ const boca=[[309,437],[330,434],[375,448],[428,465],[428,480],[412,505],[385,522
 function draw(v){if(!F.complete)return;g.drawImage(F,0,0,736,736);if(v<.05||!A.complete)return;
 g.save();g.translate(0,465);g.scale(1,.4+.6*Math.min(v,1));g.translate(0,-465);g.beginPath();boca.forEach(p=>g.lineTo(...p));g.clip();g.drawImage(A,0,0,736,736);g.restore()}
 const guarda=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch{return''}};
-for(const k of['el','oj']){$(k).value=guarda(k);$(k).onchange=()=>guarda(k,$(k).value.trim())}
+for(const k of['el','oj','db','cod']){$(k).value=guarda(k);$(k).onchange=()=>guarda(k,$(k).value.trim())}
 function voz(id,nome){$('voz').add(new Option(nome,id));}
 if(guarda('vid'))voz(guarda('vid'),guarda('vnome'));
 $('voz').onchange=()=>{guarda('vid',$('voz').value);guarda('vnome',$('voz').selectedOptions[0].text)};
@@ -45,13 +47,25 @@ async function fala(t){
 const hist=[{role:'system',content:'Seu nome é Ashley. Você é doce, carinhosa e de fala suave, com sarcasmo em nível médio e muita resenha: provoca de leve e brinca, sem humilhar. Em assunto sério ou se a pessoa estiver mal, pare o sarcasmo e acolha. Responda em português do Brasil, em frases curtas, sem markdown.'}];
 async function pensa(){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('oj').value.trim()},body:JSON.stringify({model:'openai/gpt-oss-120b',reasoning_effort:'low',messages:[hist[0],...hist.slice(1).slice(-11)]})});
 if(!r.ok)throw Error('Groq '+r.status);return (await r.json()).choices[0].message.content}
-$('f').onsubmit=async e=>{e.preventDefault();const t=$('msg').value.trim();if(!t)return;liga();$('msg').value='';diz(t,'eu');hist.push({role:'user',content:t});
-try{const x=await pensa();hist.push({role:'assistant',content:x});diz(x);await fala(x)}catch(e){diz('Falhou: '+e.message)}};
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('msg').value.trim();if(!t)return;liga();$('msg').value='';salva('user',t);
+try{const x=await pensa();salva('assistant',x);await fala(x)}catch(e){diz('Falhou: '+e.message)}};
 const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;let ouvindo;
 $('mic').onclick=()=>{liga();if(ouvindo)return ouvindo.stop();if(!Rec)return diz('Este navegador não reconhece voz. Abra no Chrome.');
 src?.stop();const r=ouvindo=new Rec;r.lang='pt-BR';
 r.onresult=e=>{$('msg').value=e.results[0][0].transcript;$('f').requestSubmit()};
 r.onerror=e=>diz('Microfone: '+(e.error==='not-allowed'?'libere a permissão nas configurações do site.':'não entendi, tente de novo.'));
 r.onend=()=>{ouvindo=null;$('mic').textContent='🎤 Falar'};$('mic').textContent='Ouvindo…';r.start()};
+const vistos=new Set;let ao;
+const base=()=>{const u=$('db').value.trim().replace(/\/+$/,''),c=$('cod').value.trim();return u&&c?u+'/conversas/'+encodeURIComponent(c):''};
+function poe(k,m){if(vistos.has(k)||!m||!m.content)return;vistos.add(k);hist.push({role:m.role,content:m.content});diz(m.content,m.role==='user'?'eu':'')}
+function salva(role,content){const k=Date.now()+'-'+Math.random().toString(36).slice(2,7),m={role,content};poe(k,m);
+if(base())fetch(base()+'/'+k+'.json',{method:'PUT',body:JSON.stringify(m)}).then(r=>{if(!r.ok)throw 0}).catch(()=>diz('Não salvei na nuvem. Confira o endereço, o código e as regras.'))}
+function sincroniza(){ao?.close();vistos.clear();hist.length=1;$('log').textContent='';if(!base())return;
+ao=new EventSource(base()+'.json');
+const chega=e=>{const{path,data}=JSON.parse(e.data);if(!data)return;if(path==='/')Object.keys(data).sort().forEach(k=>poe(k,data[k]));else poe(path.slice(1),data)};
+ao.addEventListener('put',chega);ao.addEventListener('patch',chega)}
+for(const k of['db','cod'])$(k).onchange=()=>{guarda(k,$(k).value.trim());sincroniza()};
+$('gerar').onclick=()=>{$('cod').value=crypto.randomUUID();$('cod').onchange()};
+sincroniza();
 $('teste').onclick=async()=>{liga();try{await fala('Oi! Eu sou a Ashley. Minha boca está mexendo?')}catch(e){diz('Falhou: '+e.message)}};
 </script></body></html>
