@@ -9,6 +9,8 @@ input,select{flex:1;width:100%}button{background:#e58bd0;color:#1d1820}details{p
 <canvas id="c" width="736" height="736" aria-label="Ashley"></canvas>
 <div id="log" aria-live="polite"></div>
 <form id="f"><input id="msg" placeholder="Fale com a Ashley" autocomplete="off"><button type="button" id="mic">🎤 Falar</button><button>Enviar</button></form>
+<div class="l"><button type="button" id="print">📷 Mostrar tela (print)</button><button type="button" id="verh">Histórico</button></div>
+<input id="arq" type="file" accept="image/*" hidden>
 <details><summary>Configurações</summary>
 <div class="l"><input id="el" type="password" placeholder="Chave do ElevenLabs"></div>
 <div class="l"><select id="voz"></select><button id="vozes" type="button">Carregar vozes</button></div>
@@ -79,12 +81,12 @@ src?.stop();window.speechSynthesis?.cancel();const r=ouvindo=new Rec;r.lang='pt-
 r.onresult=e=>{$('msg').value=e.results[0][0].transcript;$('f').requestSubmit()};
 r.onerror=e=>diz('Microfone: '+(e.error==='not-allowed'?'libere a permissão nas configurações do site.':'não entendi, tente de novo.'));
 r.onend=()=>{ouvindo=null;$('mic').textContent='🎤 Falar'};$('mic').textContent='Ouvindo…';r.start()};
-const vistos=new Set;let ao;
+const vistos=new Set;let ao,local=[];try{local=JSON.parse(guarda('hist')||'[]')}catch{}
 const base=()=>{const u=$('db').value.trim().replace(/\/+$/,''),c=$('cod').value.trim();return u&&c?u+'/conversas/'+encodeURIComponent(c):''};
-function poe(k,m){if(vistos.has(k)||!m||!m.content)return;vistos.add(k);hist.push({role:m.role,content:m.content});diz(m.content,m.role==='user'?'eu':'')}
+function poe(k,m){if(vistos.has(k)||!m||!m.content)return;vistos.add(k);if(!base()){local.push([k,m]);local=local.slice(-200);guarda('hist',JSON.stringify(local))}hist.push({role:m.role,content:m.content});diz(m.content,m.role==='user'?'eu':'')}
 function salva(role,content){const k=Date.now()+'-'+Math.random().toString(36).slice(2,7),m={role,content};poe(k,m);
 if(base())fetch(base()+'/'+k+'.json',{method:'PUT',body:JSON.stringify(m)}).then(r=>{if(!r.ok)throw 0}).catch(()=>diz('Não salvei na nuvem. Confira o endereço, o código e as regras.'))}
-function sincroniza(){ao?.close();vistos.clear();hist.length=1;$('log').textContent='';if(!base())return;
+function sincroniza(){ao?.close();vistos.clear();hist.length=1;$('log').textContent='';if(!base()){const l=local;local=[];l.forEach(x=>poe(...x));return}
 ao=new EventSource(base()+'.json');
 const chega=e=>{const{path,data}=JSON.parse(e.data);if(!data)return;if(path==='/')Object.keys(data).sort().forEach(k=>poe(k,data[k]));else poe(path.slice(1),data)};
 ao.addEventListener('put',chega);ao.addEventListener('patch',chega)}
@@ -95,5 +97,13 @@ function vozesCel(){const l=(window.speechSynthesis?.getVoices()||[]).filter(v=>
 l.forEach((v,i)=>$('vcel').add(new Option('Celular '+(i+1)+': '+v.name,v.voiceURI)));$('vcel').value=guarda('vcel')}
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=vozesCel;vozesCel();
 for(const k of['fonte','vcel','tom','vel','azv']){const g=guarda(k);if(g)$(k).value=g;$(k).onchange=()=>guarda(k,$(k).value)}
+$('verh').onclick=()=>{const h=$('c').hidden=!$('c').hidden;$('verh').textContent=h?'Voltar':'Histórico'};
+$('print').onclick=()=>{liga();$('arq').click()};
+$('arq').onchange=async()=>{const f=$('arq').files[0];if(!f)return;try{
+const i=await createImageBitmap(f),e=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*e;c.height=i.height*e;c.getContext('2d').drawImage(i,0,0,c.width,c.height);
+const q=$('msg').value.trim()||'O que você vê na minha tela?';$('msg').value='';salva('user','📷 '+q);diz('Olhando…');
+const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('oj').value.trim()},body:JSON.stringify({model:'qwen/qwen3.8-27b',messages:[hist[0],{role:'user',content:[{type:'text',text:q},{type:'image_url',image_url:{url:c.toDataURL('image/jpeg',.8)}}]}]})});
+$('log').lastChild.remove();if(!r.ok)throw Error('Groq '+r.status);
+const x=(await r.json()).choices[0].message.content.replace(/<think>[\s\S]*?<\/think>/g,'').trim();salva('assistant',x);await fala(x)}catch(e){diz('Falhou: '+e.message)}$('arq').value=''};
 $('teste').onclick=async()=>{liga();try{await fala('Oi! Eu sou a Ashley. Minha boca está mexendo?')}catch(e){diz('Falhou: '+e.message)}};
 </script></body></html>
