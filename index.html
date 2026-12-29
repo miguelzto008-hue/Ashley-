@@ -4,7 +4,7 @@ body{margin:0;background:#1d1820;color:#f1e6dc;font:16px system-ui;height:100dvh
 canvas{width:100%;max-height:48dvh;object-fit:contain}
 #log{flex:1;overflow:auto;padding:12px}#log p{margin:0 0 10px;white-space:pre-wrap}.eu{text-align:right;color:#e58bd0}
 form,.l{display:flex;gap:8px;padding:8px}input,select,button{font:inherit;padding:11px;border-radius:10px;border:1px solid #5a4a60;background:#2b2330;color:inherit;min-width:0}
-input,select{flex:1;width:100%}button{background:#e58bd0;color:#1d1820}details{padding:0 8px 8px}
+input,select{flex:1;width:100%}button{background:#e58bd0;color:#1d1820}details{padding:0 8px 8px;max-height:40dvh;overflow:auto;flex-shrink:0}label{flex:1}label input{padding:0}
 </style></head><body>
 <canvas id="c" width="736" height="736" aria-label="Ashley"></canvas>
 <div id="log" aria-live="polite"></div>
@@ -15,6 +15,12 @@ input,select{flex:1;width:100%}button{background:#e58bd0;color:#1d1820}details{p
 <div class="l"><input id="oj" type="password" placeholder="Chave do Groq (cérebro da Ashley)"></div>
 <div class="l"><input id="db" placeholder="Endereço do Firebase (https://...)"></div>
 <div class="l"><input id="cod" placeholder="Código da conversa"><button type="button" id="gerar">Gerar</button></div>
+<div class="l"><select id="fonte"><option value="el">Voz: ElevenLabs</option><option value="cel">Voz: do celular</option><option value="az">Voz: Microsoft Azure</option></select></div>
+<div class="l"><select id="vcel"></select></div>
+<div class="l"><label>Tom <input id="tom" type="range" min="0.8" max="1.5" step="0.05" value="1.15"></label><label>Velocidade <input id="vel" type="range" min="0.7" max="1.3" step="0.05" value="0.95"></label></div>
+<div class="l"><input id="azk" type="password" placeholder="Chave do Azure Speech"></div>
+<div class="l"><input id="azr" placeholder="Região do Azure (ex.: brazilsouth)"></div>
+<div class="l"><select id="azv"><option value="pt-BR-FranciscaNeural">Francisca</option><option value="pt-BR-ThalitaNeural">Thalita</option><option value="pt-BR-LeticiaNeural">Leticia</option><option value="pt-BR-ManuelaNeural">Manuela</option></select></div>
 <div class="l"><button id="teste" type="button">Testar voz e boca</button></div>
 </details>
 <script>
@@ -25,7 +31,7 @@ const boca=[[309,437],[330,434],[375,448],[428,465],[428,480],[412,505],[385,522
 function draw(v){if(!F.complete)return;g.drawImage(F,0,0,736,736);if(v<.05||!A.complete)return;
 g.save();g.translate(0,465);g.scale(1,.4+.6*Math.min(v,1));g.translate(0,-465);g.beginPath();boca.forEach(p=>g.lineTo(...p));g.clip();g.drawImage(A,0,0,736,736);g.restore()}
 const guarda=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch{return''}};
-for(const k of['el','oj','db','cod']){$(k).value=guarda(k);$(k).onchange=()=>guarda(k,$(k).value.trim())}
+for(const k of['el','oj','db','cod','azk','azr']){$(k).value=guarda(k);$(k).onchange=()=>guarda(k,$(k).value.trim())}
 function voz(id,nome){$('voz').add(new Option(nome,id));}
 if(guarda('vid'))voz(guarda('vid'),guarda('vnome'));
 $('voz').onchange=()=>{guarda('vid',$('voz').value);guarda('vnome',$('voz').selectedOptions[0].text)};
@@ -35,11 +41,29 @@ $('voz').length=0;(await r.json()).voices.sort((a,b)=>nota(b)-nota(a)).forEach(v
 const nota=v=>{const t=JSON.stringify([v.name,v.labels,v.description]).toLowerCase();return (/"female"/.test(t)?2:0)+(/soft|sweet|gentle|calm/.test(t)?1:0)};
 let ac,src;
 function liga(){ac=ac||new AudioContext;ac.resume()}
+let avisou,boc;
+function reserva(t){if(!window.speechSynthesis)return diz('Este navegador não tem voz do celular. Abra no Chrome.');
+if(!avisou&&$('fonte').value==='el'){avisou=1;diz('Créditos do ElevenLabs esgotados. Usando a voz do celular.')}
+const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';u.pitch=+$('tom').value;u.rate=+$('vel').value;const v=speechSynthesis.getVoices().find(v=>v.voiceURI===$('vcel').value);if(v)u.voice=v;
+const para=()=>{clearInterval(boc);draw(0)};u.onend=u.onerror=para;u.onstart=()=>{clearInterval(boc);boc=setInterval(()=>draw(Math.random()),110)};
+window.speechSynthesis?.cancel();speechSynthesis.speak(u)}
+async function azure(t){const reg=$('azr').value.trim().toLowerCase().replace(/\s/g,''),x=t.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+if(!/^[a-z0-9]+$/.test(reg)||!$('azk').value)return diz('Preencha a chave e a região do Azure.');
+const p=Math.round((+$('tom').value-1)*50),v=Math.round((+$('vel').value-1)*100);
+const r=await fetch('https://'+reg+'.tts.speech.microsoft.com/cognitiveservices/v1',{method:'POST',headers:{'Ocp-Apim-Subscription-Key':$('azk').value.trim(),'Content-Type':'application/ssml+xml','X-Microsoft-OutputFormat':'audio-24khz-48kbitrate-mono-mp3'},body:`<speak version="1.0" xml:lang="pt-BR"><voice name="${$('azv').value}"><prosody pitch="${p<0?'':'+'}${p}%" rate="${v<0?'':'+'}${v}%">${x}</prosody></voice></speak>`});
+if(!r.ok)return diz('Erro do Azure '+r.status+'. Confira a chave e a região.');await toca(await r.arrayBuffer())}
 async function fala(t){
+ window.speechSynthesis?.cancel();src?.stop();
+ if($('fonte').value==='cel')return reserva(t);
+ if($('fonte').value==='az')return azure(t);
  if(!$('voz').value)return diz('Abra Configurações e toque em "Carregar vozes".');
  const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+$('voz').value,{method:'POST',headers:{'xi-api-key':$('el').value.trim(),'Content-Type':'application/json'},body:JSON.stringify({text:t,model_id:'eleven_multilingual_v2',voice_settings:{stability:.5,similarity_boost:.8,style:.2,speed:.95}})});
+ if(!r.ok&&/quota_exceeded/.test(await r.clone().text()))return reserva(t);
  if(!r.ok)return diz('Erro do ElevenLabs '+r.status+': '+(await r.text()).slice(0,200));
- const buf=await ac.decodeAudioData(await r.arrayBuffer());src?.stop();
+ await toca(await r.arrayBuffer());
+}
+async function toca(dados){
+ const buf=await ac.decodeAudioData(dados);src?.stop();
  const s=src=ac.createBufferSource(),an=ac.createAnalyser(),d=new Uint8Array(an.fftSize=512);s.buffer=buf;s.connect(an).connect(ac.destination);let on=true;
  s.onended=()=>{on=false;if(src===s)draw(0)};s.start();
  (function anima(){if(!on)return;an.getByteTimeDomainData(d);draw(Math.sqrt(d.reduce((a,x)=>a+(x-128)**2,0)/d.length)/28);requestAnimationFrame(anima)})();
@@ -51,7 +75,7 @@ $('f').onsubmit=async e=>{e.preventDefault();const t=$('msg').value.trim();if(!t
 try{const x=await pensa();salva('assistant',x);await fala(x)}catch(e){diz('Falhou: '+e.message)}};
 const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;let ouvindo;
 $('mic').onclick=()=>{liga();if(ouvindo)return ouvindo.stop();if(!Rec)return diz('Este navegador não reconhece voz. Abra no Chrome.');
-src?.stop();const r=ouvindo=new Rec;r.lang='pt-BR';
+src?.stop();window.speechSynthesis?.cancel();const r=ouvindo=new Rec;r.lang='pt-BR';
 r.onresult=e=>{$('msg').value=e.results[0][0].transcript;$('f').requestSubmit()};
 r.onerror=e=>diz('Microfone: '+(e.error==='not-allowed'?'libere a permissão nas configurações do site.':'não entendi, tente de novo.'));
 r.onend=()=>{ouvindo=null;$('mic').textContent='🎤 Falar'};$('mic').textContent='Ouvindo…';r.start()};
@@ -67,5 +91,9 @@ ao.addEventListener('put',chega);ao.addEventListener('patch',chega)}
 for(const k of['db','cod'])$(k).onchange=()=>{guarda(k,$(k).value.trim());sincroniza()};
 $('gerar').onclick=()=>{$('cod').value=crypto.randomUUID();$('cod').onchange()};
 sincroniza();
+function vozesCel(){const l=(window.speechSynthesis?.getVoices()||[]).filter(v=>/^pt/i.test(v.lang));$('vcel').length=0;$('vcel').add(new Option('Voz padrão do celular',''));
+l.forEach((v,i)=>$('vcel').add(new Option('Celular '+(i+1)+': '+v.name,v.voiceURI)));$('vcel').value=guarda('vcel')}
+if(window.speechSynthesis)speechSynthesis.onvoiceschanged=vozesCel;vozesCel();
+for(const k of['fonte','vcel','tom','vel','azv']){const g=guarda(k);if(g)$(k).value=g;$(k).onchange=()=>guarda(k,$(k).value)}
 $('teste').onclick=async()=>{liga();try{await fala('Oi! Eu sou a Ashley. Minha boca está mexendo?')}catch(e){diz('Falhou: '+e.message)}};
 </script></body></html>
