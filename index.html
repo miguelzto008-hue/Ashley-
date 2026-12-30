@@ -9,7 +9,7 @@ input,select{flex:1;width:100%}button{background:#e58bd0;color:#1d1820}details{p
 <canvas id="c" width="736" height="736" aria-label="Ashley"></canvas>
 <div id="log" aria-live="polite"></div>
 <form id="f"><input id="msg" placeholder="Fale com a Ashley" autocomplete="off"><button type="button" id="mic">🎤 Falar</button><button>Enviar</button></form>
-<div class="l"><button type="button" id="print">📷 Mostrar tela (print)</button><button type="button" id="verh">Histórico</button></div>
+<div class="l"><button type="button" id="print">📷 Mostrar tela (print)</button><button type="button" id="verh">Histórico</button><button type="button" id="rec">✉️ Recado</button></div>
 <input id="arq" type="file" accept="image/*" hidden>
 <details><summary>Configurações</summary>
 <div class="l"><input id="el" type="password" placeholder="Chave do ElevenLabs"></div>
@@ -105,5 +105,8 @@ const q=$('msg').value.trim()||'O que você vê na minha tela?';$('msg').value='
 const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('oj').value.trim()},body:JSON.stringify({model:'qwen/qwen3.8-27b',messages:[hist[0],{role:'user',content:[{type:'text',text:q},{type:'image_url',image_url:{url:c.toDataURL('image/jpeg',.8)}}]}]})});
 $('log').lastChild.remove();if(!r.ok)throw Error('Groq '+r.status);
 const x=(await r.json()).choices[0].message.content.replace(/<think>[\s\S]*?<\/think>/g,'').trim();salva('assistant',x);await fala(x)}catch(e){diz('Falhou: '+e.message)}$('arq').value=''};
+$('rec').onclick=async()=>{if(!base())return diz('Preencha o endereço do Firebase e o código nas Configurações.');
+const t=($('msg').value.trim()||prompt('Recado para o outro celular:')||'').trim();if(!t)return;
+try{const r=await fetch(base()+'/recado.json',{method:'PUT',body:JSON.stringify({id:Date.now()+'-'+Math.random(),de:'site',t})});if(!r.ok)throw 0;$('msg').value='';diz('Recado enviado: '+t,'eu')}catch{diz('Não consegui enviar o recado.')}};
 $('teste').onclick=async()=>{liga();try{await fala('Oi! Eu sou a Ashley. Minha boca está mexendo?')}catch(e){diz('Falhou: '+e.message)}};
 </script></body></html>
