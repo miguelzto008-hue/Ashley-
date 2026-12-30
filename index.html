@@ -1,17 +1,24 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1d1820"><title>Ashley</title>
 <style>
-body{margin:0;background:#1d1820;color:#f1e6dc;font:16px system-ui;height:100dvh;display:flex;flex-direction:column;max-width:520px;margin:auto}
-canvas{width:100%;max-height:48dvh;object-fit:contain}
-#log{flex:1;overflow:auto;padding:12px}#log p{margin:0 0 10px;white-space:pre-wrap}.eu{text-align:right;color:#e58bd0}
-form,.l{display:flex;gap:8px;padding:8px}input,select,button{font:inherit;padding:11px;border-radius:10px;border:1px solid #5a4a60;background:#2b2330;color:inherit;min-width:0}
-input,select{flex:1;width:100%}button{background:#e58bd0;color:#1d1820}details{padding:0 8px 8px;max-height:40dvh;overflow:auto;flex-shrink:0}label{flex:1}label input{padding:0}
+*{box-sizing:border-box}body{margin:auto;max-width:520px;height:100dvh;display:flex;flex-direction:column;background:linear-gradient(#2a1d36,#140f19);color:#f6ecf4;font:16px system-ui}
+header{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;font-size:20px}#status{font-size:12px;opacity:.75}
+canvas{align-self:center;height:36dvh;aspect-ratio:1;border-radius:50%;border:3px solid #e58bd0;box-shadow:0 0 30px #e58bd066}
+#log{flex:1;min-height:60px;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+#log p{margin:0;max-width:84%;padding:9px 13px;border-radius:16px 16px 16px 4px;background:#352a40;align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere}
+#log p.eu{align-self:flex-end;background:#8d3f7c;border-radius:16px 16px 4px 16px}#log p.rec{border:2px solid #ffd479}#log small{display:block;font-size:11px;opacity:.7}
+form,.l{display:flex;gap:8px;padding:5px 10px}input,select,button{font:inherit;padding:11px 14px;border-radius:24px;border:1px solid #5d4a6b;background:#2b2135;color:inherit;min-width:0}
+input,select{flex:1;width:100%}button{background:#e58bd0;border:0;color:#231329;font-weight:600}.l button{flex:1}#mic.on{background:#ff5c7a;color:#fff;box-shadow:0 0 16px #ff5c7a}
+details{padding:4px 6px 8px;max-height:40dvh;overflow:auto;flex-shrink:0}summary{padding:4px 12px}label{flex:1}label input{padding:0}dialog::backdrop{background:#000a}
 </style></head><body>
+<header><b>Ashley ✨</b><span id="status"></span></header>
 <canvas id="c" width="736" height="736" aria-label="Ashley"></canvas>
 <div id="log" aria-live="polite"></div>
 <form id="f"><input id="msg" placeholder="Fale com a Ashley" autocomplete="off"><button type="button" id="mic">🎤 Falar</button><button>Enviar</button></form>
 <div class="l"><button type="button" id="print">📷 Mostrar tela (print)</button><button type="button" id="verh">Histórico</button><button type="button" id="rec">✉️ Recado</button></div>
 <input id="arq" type="file" accept="image/*" hidden>
 <details><summary>Configurações</summary>
+<div class="l"><input id="nome" placeholder="Seu nome (aparece nos recados)"></div>
+<div class="l"><button type="button" id="convite">🔗 Copiar link de convite</button></div>
 <div class="l"><input id="el" type="password" placeholder="Chave do ElevenLabs"></div>
 <div class="l"><select id="voz"></select><button id="vozes" type="button">Carregar vozes</button></div>
 <div class="l"><input id="oj" type="password" placeholder="Chave do Groq (cérebro da Ashley)"></div>
@@ -33,15 +40,15 @@ const boca=[[309,437],[330,434],[375,448],[428,465],[428,480],[412,505],[385,522
 function draw(v){if(!F.complete)return;g.drawImage(F,0,0,736,736);if(v<.05||!A.complete)return;
 g.save();g.translate(0,465);g.scale(1,.4+.6*Math.min(v,1));g.translate(0,-465);g.beginPath();boca.forEach(p=>g.lineTo(...p));g.clip();g.drawImage(A,0,0,736,736);g.restore()}
 const guarda=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||'';localStorage.setItem(k,v)}catch{return''}};
-for(const k of['el','oj','db','cod','azk','azr']){$(k).value=guarda(k);$(k).onchange=()=>guarda(k,$(k).value.trim())}
+for(const k of['el','oj','db','cod','azk','azr','nome']){$(k).value=guarda(k);$(k).onchange=()=>guarda(k,$(k).value.trim())}
 function voz(id,nome){$('voz').add(new Option(nome,id));}
 if(guarda('vid'))voz(guarda('vid'),guarda('vnome'));
 $('voz').onchange=()=>{guarda('vid',$('voz').value);guarda('vnome',$('voz').selectedOptions[0].text)};
-function diz(t,c){const p=document.createElement('p');p.textContent=t;p.className=c||'';$('log').append(p);p.scrollIntoView()}
+function diz(t,c,n){const p=document.createElement('p');p.textContent=t;p.className=c||'';if(n){const q=document.createElement('small');q.textContent=n;p.prepend(q)}$('log').append(p);p.scrollIntoView({block:'nearest'})}
 $('vozes').onclick=async()=>{try{const r=await fetch('https://api.elevenlabs.io/v1/voices',{headers:{'xi-api-key':$('el').value.trim()}});if(!r.ok)throw r.status;
 $('voz').length=0;(await r.json()).voices.sort((a,b)=>nota(b)-nota(a)).forEach(v=>voz(v.voice_id,v.name));$('voz').onchange()}catch(e){diz('Não consegui carregar as vozes ('+e+'). Confira a chave e a permissão de vozes.')}};
 const nota=v=>{const t=JSON.stringify([v.name,v.labels,v.description]).toLowerCase();return (/"female"/.test(t)?2:0)+(/soft|sweet|gentle|calm/.test(t)?1:0)};
-let ac,src;
+let ac,src,tocando=false;
 function liga(){ac=ac||new AudioContext;ac.resume()}
 let avisou,boc;
 function reserva(t){if(!window.speechSynthesis)return diz('Este navegador não tem voz do celular. Abra no Chrome.');
@@ -67,29 +74,41 @@ async function fala(t){
 async function toca(dados){
  const buf=await ac.decodeAudioData(dados);src?.stop();
  const s=src=ac.createBufferSource(),an=ac.createAnalyser(),d=new Uint8Array(an.fftSize=512);s.buffer=buf;s.connect(an).connect(ac.destination);let on=true;
- s.onended=()=>{on=false;if(src===s)draw(0)};s.start();
+ tocando=true;s.onended=()=>{on=false;if(src===s)tocando=false;if(src===s)draw(0)};s.start();
  (function anima(){if(!on)return;an.getByteTimeDomainData(d);draw(Math.sqrt(d.reduce((a,x)=>a+(x-128)**2,0)/d.length)/28);requestAnimationFrame(anima)})();
 }
 const hist=[{role:'system',content:'Seu nome é Ashley. Você é doce, carinhosa e de fala suave, com sarcasmo em nível médio e muita resenha: provoca de leve e brinca, sem humilhar. Em assunto sério ou se a pessoa estiver mal, pare o sarcasmo e acolha. Responda em português do Brasil, em frases curtas, sem markdown.'}];
 async function pensa(){const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('oj').value.trim()},body:JSON.stringify({model:'openai/gpt-oss-120b',reasoning_effort:'low',messages:[hist[0],...hist.slice(1).slice(-11)]})});
 if(!r.ok)throw Error('Groq '+r.status);return (await r.json()).choices[0].message.content}
-$('f').onsubmit=async e=>{e.preventDefault();const t=$('msg').value.trim();if(!t)return;liga();$('msg').value='';salva('user',t);
-try{const x=await pensa();salva('assistant',x);await fala(x)}catch(e){diz('Falhou: '+e.message)}};
-const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;let ouvindo;
-$('mic').onclick=()=>{liga();if(ouvindo)return ouvindo.stop();if(!Rec)return diz('Este navegador não reconhece voz. Abra no Chrome.');
-src?.stop();window.speechSynthesis?.cancel();const r=ouvindo=new Rec;r.lang='pt-BR';
+$('f').onsubmit=async e=>{e.preventDefault();const t=$('msg').value.trim();if(!t)return;liga();pensando=true;$('msg').value='';salva('user',t);
+try{const x=await pensa();salva('assistant',x);await fala(x)}catch(e){diz('Falhou: '+e.message)}pensando=false};
+const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;let ativo=false,ouvido,pensando=false;
+function micOff(){ativo=false;ouvido?.abort();$('mic').textContent='🎤 Falar';$('mic').classList.remove('on')}
+function escuta(){if(!ativo||ouvido)return;if(pensando||tocando||window.speechSynthesis?.speaking)return setTimeout(escuta,500);
+const r=ouvido=new Rec;r.lang='pt-BR';
 r.onresult=e=>{$('msg').value=e.results[0][0].transcript;$('f').requestSubmit()};
-r.onerror=e=>diz('Microfone: '+(e.error==='not-allowed'?'libere a permissão nas configurações do site.':'não entendi, tente de novo.'));
-r.onend=()=>{ouvindo=null;$('mic').textContent='🎤 Falar'};$('mic').textContent='Ouvindo…';r.start()};
+r.onerror=e=>{if(['not-allowed','audio-capture','service-not-allowed','network'].includes(e.error)){micOff();diz('Microfone: '+e.error+'. Confira a permissão e a internet.')}};
+r.onend=()=>{ouvido=null;setTimeout(escuta,400)};try{r.start()}catch{ouvido=null}}
+$('mic').onclick=()=>{liga();if(ativo)return micOff();if(!Rec)return diz('Este navegador não reconhece voz. Abra no Chrome.');
+ativo=true;$('mic').textContent='⏹ Ouvindo';$('mic').classList.add('on');escuta()};
 const vistos=new Set;let ao,local=[];try{local=JSON.parse(guarda('hist')||'[]')}catch{}
 const base=()=>{const u=$('db').value.trim().replace(/\/+$/,''),c=$('cod').value.trim();return u&&c?u+'/conversas/'+encodeURIComponent(c):''};
-function poe(k,m){if(vistos.has(k)||!m||!m.content)return;vistos.add(k);if(!base()){local.push([k,m]);local=local.slice(-200);guarda('hist',JSON.stringify(local))}hist.push({role:m.role,content:m.content});diz(m.content,m.role==='user'?'eu':'')}
-function salva(role,content){const k=Date.now()+'-'+Math.random().toString(36).slice(2,7),m={role,content};poe(k,m);
+const eu=guarda('eu')||Date.now()+'-'+Math.random().toString(36).slice(2);guarda('eu',eu);let visto=+guarda('visto2')||Date.now();guarda('visto2',String(visto));
+function recado(m){const d=document.createElement('dialog');d.style.cssText='background:#2b2135;color:#fff;border:2px solid #e58bd0;border-radius:22px;font-size:20px;text-align:center;max-width:85%';
+const p=document.createElement('p');p.textContent='Você tem novas mensagens, senhor. '+m.nome+' disse: '+m.content;const b=document.createElement('button');b.textContent='Fechar';
+b.onclick=()=>{d.close();d.remove()};d.append(p,b);document.body.append(d);d.showModal();liga();fala(p.textContent).catch(()=>{})}
+function poe(k,m){if(k==='recado'||vistos.has(k)||!m||!m.content)return;vistos.add(k);
+if(!base()){local.push([k,m]);local=local.slice(-200);guarda('hist',JSON.stringify(local))}
+const meu=!m.de||m.de===eu,ia=m.role==='assistant',t=parseInt(k);
+if(!m.recado)hist.push({role:m.role,content:m.content});
+diz(m.content,(!ia&&meu?'eu':'')+(m.recado?' rec':''),(m.recado?'✉️ Recado de ':'')+(ia?'Ashley':meu?'Você':m.nome||'Outra pessoa'));
+if(m.recado&&!meu&&t>visto){visto=t;guarda('visto2',String(t));recado(m)}}
+function salva(role,content,extra){const k=Date.now()+'-'+Math.random().toString(36).slice(2,7),m={role,content,de:eu,nome:$('nome').value.trim()||'Alguém',...extra};poe(k,m);
 if(base())fetch(base()+'/'+k+'.json',{method:'PUT',body:JSON.stringify(m)}).then(r=>{if(!r.ok)throw 0}).catch(()=>diz('Não salvei na nuvem. Confira o endereço, o código e as regras.'))}
-function sincroniza(){ao?.close();vistos.clear();hist.length=1;$('log').textContent='';if(!base()){const l=local;local=[];l.forEach(x=>poe(...x));return}
+function sincroniza(){ao?.close();vistos.clear();hist.length=1;$('log').textContent='';$('status').textContent=base()?'🟡 Conectando':'Só neste aparelho';if(!base()){const l=local;local=[];l.forEach(x=>poe(...x));return}
 ao=new EventSource(base()+'.json');
 const chega=e=>{const{path,data}=JSON.parse(e.data);if(!data)return;if(path==='/')Object.keys(data).sort().forEach(k=>poe(k,data[k]));else poe(path.slice(1),data)};
-ao.addEventListener('put',chega);ao.addEventListener('patch',chega)}
+ao.onopen=()=>$('status').textContent='🟢 Nuvem conectada';ao.onerror=()=>$('status').textContent='🔴 Sem conexão com a nuvem';ao.addEventListener('put',chega);ao.addEventListener('patch',chega)}
 for(const k of['db','cod'])$(k).onchange=()=>{guarda(k,$(k).value.trim());sincroniza()};
 $('gerar').onclick=()=>{$('cod').value=crypto.randomUUID();$('cod').onchange()};
 sincroniza();
@@ -105,8 +124,15 @@ const q=$('msg').value.trim()||'O que você vê na minha tela?';$('msg').value='
 const r=await fetch('https://api.groq.com/openai/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+$('oj').value.trim()},body:JSON.stringify({model:'qwen/qwen3.8-27b',messages:[hist[0],{role:'user',content:[{type:'text',text:q},{type:'image_url',image_url:{url:c.toDataURL('image/jpeg',.8)}}]}]})});
 $('log').lastChild.remove();if(!r.ok)throw Error('Groq '+r.status);
 const x=(await r.json()).choices[0].message.content.replace(/<think>[\s\S]*?<\/think>/g,'').trim();salva('assistant',x);await fala(x)}catch(e){diz('Falhou: '+e.message)}$('arq').value=''};
-$('rec').onclick=async()=>{if(!base())return diz('Preencha o endereço do Firebase e o código nas Configurações.');
-const t=($('msg').value.trim()||prompt('Recado para o outro celular:')||'').trim();if(!t)return;
-try{const r=await fetch(base()+'/recado.json',{method:'PUT',body:JSON.stringify({id:Date.now()+'-'+Math.random(),de:'site',t})});if(!r.ok)throw 0;$('msg').value='';diz('Recado enviado: '+t,'eu')}catch{diz('Não consegui enviar o recado.')}};
+$('rec').onclick=()=>{liga();if(!base())return diz('Para mandar recado, preencha o Firebase e o código.');
+const t=($('msg').value.trim()||prompt('Recado para o outro celular:')||'').trim();if(!t)return;$('msg').value='';salva('user',t,{recado:true})};
+$('convite').onclick=async()=>{if(!base())return diz('Preencha o Firebase e o código antes.');
+const u=location.origin+location.pathname+'#c='+btoa(JSON.stringify([$('db').value.trim(),$('cod').value.trim()]));
+try{await navigator.clipboard.writeText(u);diz('Link copiado! Mande só para quem você confia.')}catch{prompt('Copie o link:',u)}};
+function convidado(){if(!location.hash.startsWith('#c='))return;try{const[d,c]=JSON.parse(atob(location.hash.slice(3)));
+if(/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)\/?$/.test(d)&&confirm('Entrar na conversa compartilhada?')){$('db').value=d;$('cod').value=c;guarda('db',d);guarda('cod',c);sincroniza()}}catch{}
+history.replaceState(null,'',location.pathname)}
+convidado();addEventListener('hashchange',convidado);
+document.addEventListener('pointerdown',liga);
 $('teste').onclick=async()=>{liga();try{await fala('Oi! Eu sou a Ashley. Minha boca está mexendo?')}catch(e){diz('Falhou: '+e.message)}};
 </script></body></html>
